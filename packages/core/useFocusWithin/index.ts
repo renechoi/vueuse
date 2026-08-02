@@ -3,6 +3,7 @@ import type { ConfigurableWindow } from '../_configurable'
 import type { MaybeElementRef } from '../unrefElement'
 import { computed, shallowRef } from 'vue'
 import { defaultWindow } from '../_configurable'
+import { onElementRemoval } from '../onElementRemoval'
 import { unrefElement } from '../unrefElement'
 import { useActiveElement } from '../useActiveElement'
 import { useEventListener } from '../useEventListener'
@@ -36,10 +37,19 @@ export function useFocusWithin(target: MaybeElementRef, options: ConfigurableWin
     return { focused }
   }
 
+  const syncFocusWithin = () => {
+    const el = targetElement.value
+    // A target that is no longer in the document can never match `:focus-within`
+    _focused.value = !!el?.isConnected && (el.matches?.(PSEUDO_CLASS_FOCUS_WITHIN) ?? false)
+  }
+
   const listenerOptions = { passive: true }
   useEventListener(targetElement, EVENT_FOCUS_IN, () => _focused.value = true, listenerOptions)
-  useEventListener(targetElement, EVENT_FOCUS_OUT, () =>
-    _focused.value = targetElement.value?.matches?.(PSEUDO_CLASS_FOCUS_WITHIN) ?? false, listenerOptions)
+  useEventListener(targetElement, EVENT_FOCUS_OUT, syncFocusWithin, listenerOptions)
+
+  // Taking the focused element out of the document does not always dispatch `focusout`
+  // on the target, so the state is synced on removal as well.
+  onElementRemoval(activeElement, syncFocusWithin, { window })
 
   return { focused }
 }

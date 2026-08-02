@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import { useFocusWithin } from './index'
 
 describe('useFocusWithin', () => {
@@ -81,6 +82,30 @@ describe('useFocusWithin', () => {
 
     child?.blur()
     expect(focused.value).toBeFalsy()
+  })
+
+  it('should track the state when the focused descendant is removed', async () => {
+    const { focused } = useFocusWithin(parent)
+
+    grandchild?.focus()
+    expect(focused.value).toBeTruthy()
+
+    grandchild.remove()
+    await nextTick()
+
+    expect(focused.value).toBeFalsy()
+  })
+
+  it('should keep the state while a removal leaves the focus inside the target', async () => {
+    const { focused } = useFocusWithin(parent)
+
+    grandchild?.focus()
+    expect(focused.value).toBeTruthy()
+
+    child2.remove()
+    await nextTick()
+
+    expect(focused.value).toBeTruthy()
   })
 
   it('should the state of target always be falsy when document.activeElement invalid', () => {
